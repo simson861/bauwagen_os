@@ -1,0 +1,12 @@
+#!/bin/sh
+# Wird von shairport-sync aufgerufen, wenn AirPlay startet ("start")
+# oder endet ("stop"). Meldet das ans Bedienfeld, das dann z. B. Spotify pausiert.
+. /etc/bauwagen/bauwagen.conf 2>/dev/null
+PORT="${PORT:-80}"
+case "$1" in
+  start) ACTIVE=true ;;
+  *)     ACTIVE=false ;;
+esac
+curl -s -m 3 -X POST -H 'Content-Type: application/json' \
+  -d "{\"active\": $ACTIVE}" "http://127.0.0.1:${PORT}/api/hook/airplay" >/dev/null 2>&1
+exit 0

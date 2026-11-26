@@ -1,0 +1,31 @@
+# Bauwagen OS: Spotify Connect (go-librespot). Wird von install.sh erzeugt.
+device_name: "@NAME@"
+device_type: speaker
+audio_backend: alsa
+audio_device: default
+
+# 160 kbit/s schont die Richtfunk-Leitung und klingt im Bauwagen völlig ausreichend.
+# Für bessere Qualität auf 320 stellen.
+bitrate: 160
+
+# Einmal gehörte Titel landen auf der SD-Karte und werden nicht neu geladen.
+cache:
+  enabled: true
+  size_limit: "2GB"
+
+# Einmalig über spotify.com/pair koppeln (Code erscheint auf dem iPad).
+# Danach kann das iPad Playlists direkt starten.
+credentials:
+  type: device_auth
+
+# Zusätzlich für alle im WLAN als Lautsprecher in der Spotify-App sichtbar.
+zeroconf_enabled: true
+zeroconf_backend: avahi
+
+volume_steps: 100
+initial_volume: 70
+
+server:
+  enabled: true
+  address: 127.0.0.1
+  port: 3678

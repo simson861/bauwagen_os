@@ -1,0 +1,17 @@
+// Bauwagen OS: AirPlay-Empfänger (z. B. Apple Music vom iPhone).
+// Wird von install.sh erzeugt. Original liegt unter /etc/shairport-sync.conf.orig
+general = {
+    name = "@NAME@";
+    output_backend = "alsa";
+};
+
+alsa = {
+    output_device = "default";
+};
+
+sessioncontrol = {
+    run_this_before_play_begins = "@PREFIX@/bin/airplay-hook start";
+    run_this_after_play_ends = "@PREFIX@/bin/airplay-hook stop";
+    wait_for_completion = "no";
+    allow_session_interruption = "yes";
+};

@@ -1,0 +1,25 @@
+# Bauwagen OS: Spotify und AirPlay teilen sich die Soundkarte über "dmix".
+# Wird von install.sh erzeugt. Soundkarte: @CARD@
+pcm.!default {
+    type plug
+    slave.pcm "bauwagen_mix"
+}
+
+pcm.bauwagen_mix {
+    type dmix
+    ipc_key 4242
+    ipc_perm 0666
+    slave {
+        pcm "hw:@CARD@,0"
+        rate 44100
+        format S16_LE
+        channels 2
+        period_size 1024
+        buffer_size 8192
+    }
+}
+
+ctl.!default {
+    type hw
+    card @CARD@
+}

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Bauwagen</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bauwagen">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <header class="top">
+    <div class="brand"><span class="dot"></span><span id="name">Bauwagen</span></div>
+    <div class="sources">
+      <span id="src-spotify" class="pill">Spotify</span>
+      <span id="src-airplay" class="pill">AirPlay</span>
+    </div>
+    <div id="clock" class="clock">--:--</div>
+  </header>
+
+  <main class="main">
+
+    <!-- Linke Seite: Was läuft gerade -->
+    <section class="now">
+
+      <div id="view-offline" class="panel-msg hidden">
+        <div class="big-icon">!</div>
+        <h2>Musik-Box nicht erreichbar</h2>
+        <p>Ist der Raspberry Pi an und im selben WLAN wie das iPad?</p>
+      </div>
+
+      <div id="view-pairing" class="panel-msg hidden">
+        <h2>Spotify einmalig verbinden</h2>
+        <p>Am Handy oder Rechner öffnen:</p>
+        <p class="url">spotify.com/pair</p>
+        <p>und diesen Code eingeben:</p>
+        <p id="pair-code" class="code">----</p>
+        <p class="hint">Danach kann das iPad Playlists direkt starten.</p>
+      </div>
+
+      <div id="view-airplay" class="panel-msg hidden">
+        <div class="big-icon airplay-icon"></div>
+        <h2>AirPlay läuft</h2>
+        <p>Ein iPhone oder Mac spielt gerade Musik ab.<br>Titel und Lautstärke am Handy steuern.</p>
+        <p class="hint">Die Gesamtlautstärke rechts gilt trotzdem.</p>
+      </div>
+
+      <div id="view-idle" class="panel-msg hidden">
+        <div id="idle-clock" class="idle-clock">--:--</div>
+        <p id="idle-date" class="idle-date"></p>
+        <p class="hint">Playlist rechts antippen &ndash; oder am Handy in Spotify das Gerät <b class="devname">Bauwagen</b> wählen, bzw. per AirPlay verbinden.</p>
+      </div>
+
+      <div id="view-player" class="player hidden">
+        <div class="cover-wrap">
+          <img id="cover" class="cover" alt="">
+          <div id="cover-empty" class="cover cover-empty">&#9835;</div>
+        </div>
+        <div class="meta">
+          <div id="title" class="title"></div>
+          <div id="artist" class="artist"></div>
+          <div id="context" class="context"></div>
+        </div>
+        <div class="progress">
+          <span id="pos" class="time">0:00</span>
+          <div id="bar" class="bar"><div id="bar-fill" class="bar-fill"></div></div>
+          <span id="dur" class="time">0:00</span>
+        </div>
+        <div class="controls">
+          <button id="btn-shuffle" class="btn small" aria-label="Zufall">Zufall</button>
+          <button id="btn-prev" class="btn" aria-label="Zurück">&#9664;&#9664;</button>
+          <button id="btn-play" class="btn play" aria-label="Play/Pause">&#9654;</button>
+          <button id="btn-next" class="btn" aria-label="Weiter">&#9654;&#9654;</button>
+          <span class="btn small spacer"></span>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- Rechte Seite: Lautstärke + Playlists -->
+    <section class="side">
+      <div class="volume">
+        <div class="vol-head">
+          <span>Lautstärke</span>
+          <span id="vol-value" class="vol-value">&ndash;</span>
+        </div>
+        <div class="vol-row">
+          <button id="vol-down" class="btn vol-btn" aria-label="Leiser">&minus;</button>
+          <input id="vol-slider" type="range" min="0" max="100" step="1" value="0">
+          <button id="vol-up" class="btn vol-btn" aria-label="Lauter">+</button>
+        </div>
+      </div>
+
+      <div class="lists">
+        <div class="lists-head">
+          <span>Playlists</span>
+          <button id="lists-reload" class="link">neu laden</button>
+        </div>
+        <div id="lists" class="list-grid">
+          <p class="hint">Playlists erscheinen, sobald Spotify verbunden ist.</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <div id="toast" class="toast"></div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
