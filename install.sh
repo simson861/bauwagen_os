@@ -42,7 +42,10 @@ say "Pakete installieren"
 # ---------------------------------------------------------------------------
 apt-get update
 DEBIAN_FRONTEND=noninteractive apt-get install -y \
-  python3 alsa-utils curl ca-certificates avahi-daemon shairport-sync
+  python3 alsa-utils curl ca-certificates avahi-daemon shairport-sync \
+  bluez python3-cryptography python3-venv
+# Bluetooth-Bibliothek fürs Licht: am liebsten aus Debian, sonst per pip (s. u.)
+DEBIAN_FRONTEND=noninteractive apt-get install -y python3-bleak 2>/dev/null || true
 
 # ---------------------------------------------------------------------------
 say "Benutzer und Ordner anlegen"
@@ -52,6 +55,31 @@ if ! id bauwagen >/dev/null 2>&1; then
 fi
 install -d -o bauwagen -g audio "$STATE" "$STATE/spotify" "$STATE/cache"
 install -d "$PREFIX" "$PREFIX/bin" "$PREFIX/go-librespot" "$CONF_DIR"
+getent group bluetooth >/dev/null && usermod -aG bluetooth bauwagen
+
+# ---------------------------------------------------------------------------
+say "Bluetooth fürs Licht vorbereiten"
+# ---------------------------------------------------------------------------
+PYTHON=/usr/bin/python3
+if ! python3 -c 'import bleak, cryptography' 2>/dev/null; then
+  if [ ! -x "$PREFIX/venv/bin/python3" ]; then
+    python3 -m venv --system-site-packages "$PREFIX/venv"
+  fi
+  "$PREFIX/venv/bin/pip" install --quiet --upgrade "bleak>=0.21"
+  PYTHON="$PREFIX/venv/bin/python3"
+fi
+echo "Python fürs Bedienfeld: $PYTHON"
+rfkill unblock bluetooth 2>/dev/null || true
+if [ -f /etc/bluetooth/main.conf ]; then
+  # Bluetooth nach jedem Start automatisch einschalten
+  if grep -qE '^#?AutoEnable=' /etc/bluetooth/main.conf; then
+    sed -i -E 's/^#?AutoEnable=.*/AutoEnable=true/' /etc/bluetooth/main.conf
+  else
+    printf '\n[Policy]\nAutoEnable=true\n' >> /etc/bluetooth/main.conf
+  fi
+fi
+systemctl enable bluetooth >/dev/null 2>&1 || true
+systemctl restart bluetooth 2>/dev/null || true
 
 # ---------------------------------------------------------------------------
 say "Spotify Connect (go-librespot $GO_LIBRESPOT_VERSION) herunterladen"
@@ -111,6 +139,15 @@ say "Dateien kopieren"
 rm -rf "$PREFIX/panel"
 cp -r "$SRC/panel" "$PREFIX/panel"
 install -m 0755 "$SRC/bin/airplay-hook" "$PREFIX/bin/airplay-hook"
+install -m 0755 "$SRC/bin/licht" /usr/local/bin/licht
+
+# Licht-Netz übernehmen, falls der Export schon im Home-Ordner liegt
+HOME_MESH="$(getent passwd "${SUDO_USER:-pi}" | cut -d: -f6)/mesh.json"
+if [ ! -f "$CONF_DIR/mesh.json" ] && [ -f "$HOME_MESH" ]; then
+  install -m 0640 -o root -g bauwagen "$HOME_MESH" "$CONF_DIR/mesh.json"
+  echo "Licht-Netz übernommen aus $HOME_MESH"
+fi
+[ -f "$CONF_DIR/mesh.json" ] && chown root:bauwagen "$CONF_DIR/mesh.json" && chmod 0640 "$CONF_DIR/mesh.json"
 
 cat > "$CONF" <<EOF
 # Bauwagen OS – Einstellungen. Nach Änderungen:  sudo ./install.sh
@@ -140,7 +177,7 @@ fi
 render "$SRC/system/shairport-sync.conf.in" > /etc/shairport-sync.conf
 
 install -m 0644 "$SRC/system/bauwagen-spotify.service" /etc/systemd/system/
-install -m 0644 "$SRC/system/bauwagen-panel.service" /etc/systemd/system/
+sed -e "s|@PYTHON@|$PYTHON|g" "$SRC/system/bauwagen-panel.service" > /etc/systemd/system/bauwagen-panel.service
 
 # WLAN-Stromsparen aus: sonst reagiert das Bedienfeld manchmal träge.
 if [ -d /etc/NetworkManager/conf.d ]; then

@@ -36,6 +36,8 @@ DEFAULTS = {
     "ALSA_CARD": "",
     "ALSA_CONTROL": "",
     "MAX_VOLUME": "100",
+    "LICHT_MESH": "/etc/bauwagen/mesh.json",
+    "LICHT_STATE": "/var/lib/bauwagen/licht-state.json",
 }
 
 # Welche go-librespot-Endpunkte das iPad benutzen darf.
@@ -230,6 +232,62 @@ def set_volume(value):
 
 
 # --------------------------------------------------------------------------
+# Licht (Bluetooth Mesh, siehe licht/lights.py)
+# --------------------------------------------------------------------------
+
+_LIGHTS = {"obj": None, "error": None, "mtime": None}
+_LIGHTS_LOCK = threading.Lock()
+
+
+def get_lights():
+    """Lädt die Lampensteuerung beim ersten Gebrauch (und nach neuem Import)."""
+    path = CONF["LICHT_MESH"]
+    try:
+        mtime = os.path.getmtime(path)
+    except OSError:
+        return None, "Noch keine Lampen eingerichtet (sudo licht import …)."
+    with _LIGHTS_LOCK:
+        if _LIGHTS["obj"] is None or _LIGHTS["mtime"] != mtime:
+            try:
+                from licht.lights import Lights
+                _LIGHTS["obj"] = Lights(path, CONF["LICHT_STATE"], log=log)
+                _LIGHTS["error"] = None
+            except Exception as err:  # fehlende Bibliothek, kaputte Datei …
+                _LIGHTS["obj"], _LIGHTS["error"] = None, str(err)
+            _LIGHTS["mtime"] = mtime
+        return _LIGHTS["obj"], _LIGHTS["error"]
+
+
+def licht_state():
+    lights, error = get_lights()
+    if lights is None:
+        return {"available": False, "error": error, "lamps": []}
+    snap = lights.snapshot()
+    snap.update(available=True, error=None)
+    return snap
+
+
+def licht_command(body):
+    lights, error = get_lights()
+    if lights is None:
+        return 503, {"available": False, "error": error, "lamps": []}
+    action = str(body.get("action") or "")
+    target = body.get("target", "alle")
+    try:
+        if action == "status":
+            snap = lights.refresh(target)
+        else:
+            snap = lights.command(action, target, body.get("value"),
+                                  {"brightness": body.get("brightness", 100)})
+    except Exception as err:
+        snap = lights.snapshot()
+        snap.update(available=True, error=str(err))
+        return 502, snap
+    snap.update(available=True, error=None)
+    return 200, snap
+
+
+# --------------------------------------------------------------------------
 # HTTP
 # --------------------------------------------------------------------------
 
@@ -279,6 +337,10 @@ class Handler(BaseHTTPRequestHandler):
             })
             return
 
+        if path == "/api/licht":
+            self.send_json(licht_state())
+            return
+
         if path.startswith("/api/spotify/"):
             sub = path[len("/api/spotify/"):]
             if sub not in SPOTIFY_GET_ALLOWED:
@@ -302,6 +364,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"error": "value fehlt"}, 400)
                 return
             self.send_json({"value": set_volume(value)})
+            return
+
+        if path == "/api/licht":
+            status, data = licht_command(body)
+            self.send_json(data, status)
             return
 
         if path == "/api/hook/airplay":

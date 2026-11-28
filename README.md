@@ -127,6 +127,32 @@ nichts anbietet. Über **AirPlay** geht es trotzdem: Am iPhone im
 Kontrollzentrum auf das AirPlay-Symbol tippen und **„Bauwagen“** wählen.
 Das Bedienfeld zeigt dann „AirPlay läuft“, und Spotify pausiert automatisch.
 
+## Licht (Aigostar MESH-Lampen)
+
+Die Deckenlampen funken per **Bluetooth Mesh**. Der Pi steuert sie direkt,
+ohne Internet und ohne AigoSmart-App:
+
+1. Lampe in der AigoSmart-App entfernen (setzt sie zurück).
+2. In der App **nRF Mesh** (Nordic Semiconductor) aufnehmen: Network → „+“ →
+   Lampe → Identify → Provision → **No OOB**. Danach **sofort** Application
+   Key hinzufügen und an die Modelle OnOff, Lightness, CTL, CTL Temperature
+   und HSL binden. Sonst setzt sich die Lampe nach kurzer Zeit selbst zurück.
+3. nRF Mesh → Settings → Export, Datei nach `~/mesh.json` auf den Pi kopieren
+   und `sudo licht import ~/mesh.json` (oder `sudo ./install.sh`).
+4. In nRF Mesh unter *Proxy* „Automatic Connection“ ausschalten.
+
+Steuern im Terminal:
+
+```bash
+licht                 # Liste
+licht an | aus        # alle
+licht hell 40 2       # Lampe Nr. 2 auf 40 %
+licht weiss 2700      # warmweiß
+licht farbe blau      # rot, orange, gelb, gruen, tuerkis, blau, lila, pink, ff8800
+```
+
+Nach jeder neu aufgenommenen Lampe den Export wiederholen und neu importieren.
+
 ## Bedienung
 
 - **Lautstärke** auf dem iPad = Gesamtlautstärke des Pi. Die Lautstärke
