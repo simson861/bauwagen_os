@@ -5,7 +5,6 @@ After=network-online.target avahi-daemon.service sound.target
 
 [Service]
 User=bauwagen
-Group=audio
 ExecStart=/opt/bauwagen/go-librespot/go-librespot --config_dir /var/lib/bauwagen/spotify
 Restart=always
 RestartSec=5

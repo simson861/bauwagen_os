@@ -4,7 +4,6 @@ After=network.target
 
 [Service]
 User=bauwagen
-Group=audio
 ExecStart=@PYTHON@ /opt/bauwagen/panel/server.py
 Environment=BAUWAGEN_CONF=/etc/bauwagen/bauwagen.conf
 AmbientCapabilities=CAP_NET_BIND_SERVICE
