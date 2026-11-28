@@ -132,12 +132,16 @@
     var airplay = state && state.airplay && state.airplay.active;
     var track = st && st.track;
     var spotifyPlaying = !!(track && !st.stopped);
+    var spotifyActive = spotifyPlaying && !st.paused;
 
+    // Was gerade wirklich spielt, hat Vorrang. AirPlay-Start pausiert Spotify,
+    // läuft Spotify trotzdem, wurde es danach bewusst gestartet.
     var view = 'idle';
     if (offline) { view = 'offline'; }
+    else if (spotifyActive) { view = 'player'; }
     else if (airplay) { view = 'airplay'; }
-    else if (spotifyPlaying) { view = 'player'; }
     else if (sp && sp.pairing && sp.pairing.code) { view = 'pairing'; }
+    else if (spotifyPlaying) { view = 'player'; }
 
     show('view-offline', view === 'offline');
     show('view-pairing', view === 'pairing');

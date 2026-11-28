@@ -112,23 +112,23 @@ def spotify_request(method, path, body=None, query="", timeout=3.0):
 
 
 def spotify_state():
-    state = {"reachable": False, "ready": False, "session": False,
-             "pairing": None, "status": None}
-    code, root = spotify_request("GET", "/", timeout=1.5)
+    state = {"reachable": False, "session": False, "pairing": None, "status": None}
+    # /auth/code beantwortet go-librespot immer sofort. Andere Abfragen
+    # (z. B. "/" oder /status) bleiben unbeantwortet, solange auf die
+    # Kopplung gewartet wird – deshalb zuerst hier fragen.
+    code, auth = spotify_request("GET", "auth/code", timeout=1.5)
     if code == 0:
         return state
     state["reachable"] = True
-    state["ready"] = bool(root and root.get("playback_ready"))
+    if code == 200 and auth and auth.get("code"):
+        state["pairing"] = {"url": auth.get("url"), "code": auth.get("code"),
+                            "expires_at": auth.get("expires_at")}
+        return state
 
     code, status = spotify_request("GET", "status", timeout=1.5)
     if code == 200 and status:
         state["session"] = True
         state["status"] = status
-
-    code, auth = spotify_request("GET", "auth/code", timeout=1.5)
-    if code == 200 and auth:
-        state["pairing"] = {"url": auth.get("url"), "code": auth.get("code"),
-                            "expires_at": auth.get("expires_at")}
     return state
 
 
@@ -138,6 +138,39 @@ def spotify_state():
 
 AIRPLAY = {"active": False, "since": None}
 AIRPLAY_LOCK = threading.Lock()
+AIRPLAY_SILENCE_TIMEOUT = 30  # Sekunden ohne Ton, dann gilt AirPlay als beendet
+_last_audio = [0.0]
+
+
+def audio_running():
+    """True, wenn gerade irgendetwas auf der Soundkarte spielt (None = unbekannt)."""
+    card = CONF["ALSA_CARD"]
+    if not card:
+        return None
+    try:
+        path = os.path.join(os.environ.get("ASOUND_PROC", "/proc/asound"),
+                            card, "pcm0p", "sub0", "status")
+        with open(path, encoding="utf-8") as fh:
+            return "RUNNING" in fh.read()
+    except OSError:
+        return None
+
+
+def airplay_snapshot():
+    """AirPlay-Zustand, mit Sicherheitsnetz: Meldet shairport-sync das Ende
+    nicht (z. B. nach einem Neustart), wird es nach etwas Stille zurückgesetzt."""
+    now = time.time()
+    running = audio_running()
+    if running:
+        _last_audio[0] = now
+    with AIRPLAY_LOCK:
+        if AIRPLAY["active"] and running is False:
+            quiet_since = max(AIRPLAY["since"] or 0, _last_audio[0])
+            if now - quiet_since > AIRPLAY_SILENCE_TIMEOUT:
+                log("AirPlay: seit %ds kein Ton – gilt als beendet" % AIRPLAY_SILENCE_TIMEOUT)
+                AIRPLAY["active"] = False
+                AIRPLAY["since"] = None
+        return dict(AIRPLAY)
 
 
 def set_airplay(active):
@@ -234,8 +267,7 @@ class Handler(BaseHTTPRequestHandler):
         path = parsed.path
 
         if path == "/api/state":
-            with AIRPLAY_LOCK:
-                airplay = dict(AIRPLAY)
+            airplay = airplay_snapshot()
             self.send_json({
                 "name": CONF["NAME"],
                 "time": time.time(),
